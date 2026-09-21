@@ -13,7 +13,7 @@ from openpilot.common.swaglog import cloudlog
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.curvatured import CurvatureDController
-from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
+from openpilot.selfdrive.controls.lib.drive_helpers import MAX_LATERAL_JERK, clip_curvature, lane_change_lateral_jerk
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
 from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle, STEER_ANGLE_SATURATION_THRESHOLD
@@ -67,6 +67,7 @@ class Controls(ControlsExt):
     self.desired_curvature = 0.0
     self.curvature_correction = 0.0
     self.curvature_learning_valid = False
+    self.lane_change_starting_t = 0.0
 
     self.enable_curvature_controller = self.params.get_bool("EnableCurvatureController")
     self.enable_curvatured = self.params.get_bool("EnableCurvatureD")
@@ -194,7 +195,16 @@ class Controls(ControlsExt):
     self.model_desired_curvature = float(model_v2.action.desiredCurvature)
     if self.enable_smooth_steer:
       new_desired_curvature = self.smooth_steer.update(new_desired_curvature)
-    self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
+    # Soften the entry to a lane change; see lane_change_lateral_jerk. The exit and normal curve
+    # following keep the full limit.
+    if model_v2.meta.laneChangeState == LaneChangeState.laneChangeStarting:
+      self.lane_change_starting_t += DT_CTRL
+      max_lateral_jerk = lane_change_lateral_jerk(self.lane_change_starting_t)
+    else:
+      self.lane_change_starting_t = 0.0
+      max_lateral_jerk = MAX_LATERAL_JERK
+    self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature,
+                                                               lp.roll, max_lateral_jerk)
     if self.curvatured is not None and isinstance(self.LaC, LatControlCurvature):
       self.curvatured.update_from_submaster(self.sm)
       self.LaC.set_steering_slightly_pressed(CS_IC.steeringSlightlyPressed)
