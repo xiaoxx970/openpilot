@@ -51,3 +51,13 @@ def convert_to_capnp(struct: structs.CarParamsSP | structs.CarStateSP | CarParam
     raise ValueError(f"Unsupported struct type: {type(struct)}")
 
   return struct_capnp
+
+
+class StructOverlay:
+  """A capnp reader with some fields set on top: reads of other fields fall through to the reader. Cheaper than
+  converting the whole struct to a dataclass every frame, which card stopped doing for carControlSP/IC."""
+  def __init__(self, struct):
+    self._struct = struct
+
+  def __getattr__(self, name):
+    return getattr(self._struct, name)
