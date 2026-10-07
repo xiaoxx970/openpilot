@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-import socket
 import time
 import argparse
 import asyncio
@@ -29,19 +28,6 @@ SESSION_TIMEOUT_SECONDS = 300
 def _ice_candidates(sdp: str) -> list[str]:
   return [line.removeprefix("a=") for line in sdp.splitlines() if line.startswith("a=candidate:")]
 
-# socket trick: route lookup for 8.8.8.8 (nothing is sent or actually connected to)
-# return the source interfaces IP which is the default interface of the device
-def _default_route_ip() -> str | None:
-  s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-  try:
-    s.connect(("8.8.8.8", 53))  # selects a route, sends nothing
-    return s.getsockname()[0]
-  except OSError:
-    return None
-  finally:
-    s.close()
-
-
 class StreamSession:
   shared_pub_master = DynamicPubMaster([])
 
@@ -52,7 +38,7 @@ class StreamSession:
     self.params = Params()
     self.is_body = "testJoystick" in body.bridge_services_in
 
-    builder = WebRTCAnswerBuilder(body.sdp, bind_address=_default_route_ip())
+    builder = WebRTCAnswerBuilder(body.sdp)
 
     # create video tracks and add to sdp
     from openpilot.system.webrtc.device.video import LiveStreamVideoStreamTrack
