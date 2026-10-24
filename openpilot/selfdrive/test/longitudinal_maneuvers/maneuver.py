@@ -103,6 +103,7 @@ class Maneuver:
       'vehicleParameters': log.VehicleParameters(),
       'carControl': car.CarControl(),
       'carStateSP': custom.CarStateSP(),
+      'carStateIC': custom.CarStateIC(),
       'liveMapDataSP': custom.LiveMapDataSP(),
       'gpsLocation': log.GpsLocationData(),
     }
