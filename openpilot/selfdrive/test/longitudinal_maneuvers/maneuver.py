@@ -28,6 +28,7 @@ class Maneuver:
     self.enabled = kwargs.get("enabled", True)
     self.personality = kwargs.get("personality", 0)
     self.force_decel = kwargs.get("force_decel", False)
+    self.rain_level = kwargs.get("rain_level", 0)
 
     # eval
     self.ensure_start = kwargs.get("ensure_start", False)
@@ -100,6 +101,7 @@ class Maneuver:
       'carState': car.CarState(vEgo=v_ego, standstill=v_ego < 0.01, vCruise=float(self.v_cruise[i] * CV.MS_TO_KPH)),
       'controlsState': log.ControlsState(longControlState=LongCtrlState.pid if self.enabled else LongCtrlState.off, forceDecel=self.force_decel),
       'selfdriveState': log.SelfdriveState(personality=self.personality),
+      'selfdriveStateIC': custom.SelfdriveStateIC(rainLevel=self.rain_level, rainMode=self.rain_level > 0),
       'vehicleParameters': log.VehicleParameters(),
       'carControl': car.CarControl(),
       'carStateSP': custom.CarStateSP(),

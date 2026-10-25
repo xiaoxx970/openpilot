@@ -7,6 +7,8 @@ from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import Widget
 
+RAIN_BLUE = (64, 160, 255)  # the rain following distance: every bar lit, in blue
+
 
 class LongIndicator(Widget):
   def __init__(self):
@@ -18,6 +20,7 @@ class LongIndicator(Widget):
     self._status = StatusFade(0.1)
     self._txt_speed_dial = self._texture('speed_dial', 56, 48)
     self._should_draw = self._has_lead = False
+    self._rain_filter = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
 
   @staticmethod
   def _texture(name: str, width: int, height: int) -> rl.Texture:
@@ -39,12 +42,20 @@ class LongIndicator(Widget):
 
     live = ui_state.started and ui_state.received_since_started('selfdriveState')
     personality = ui_state.sm['selfdriveState'].personality.raw if live else ui_state.personality_param
+    # the rain distance sits one step past relaxed
+    rain_mode = live and ui_state.sm.alive['selfdriveStateIC'] and ui_state.sm['selfdriveStateIC'].rainMode
+    rain = self._rain_filter.update(float(rain_mode))
+    if rain_mode:
+      personality = 2
     lit_alpha = 0.9 + (0.63 - 0.9) * disengaged
     for i, ((txt, y), f) in enumerate(zip(self._icons, self._lit_filters, strict=True)):
       lit = f.update(self._has_lead if i == 0 else i <= personality + 1)
-      self._draw_centered(txt, rect, y, (0.35 + (lit_alpha - 0.35) * lit) * icons_alpha)
+      tint = rain * lit if i > 0 else 0.
+      self._draw_centered(txt, rect, y, (0.35 + (lit_alpha - 0.35) * lit) * icons_alpha, tint)
 
   @staticmethod
-  def _draw_centered(texture: rl.Texture, rect: rl.Rectangle, y: float, alpha: float) -> None:
+  def _draw_centered(texture: rl.Texture, rect: rl.Rectangle, y: float, alpha: float, rain: float = 0.) -> None:
+    # rain: 0 white, 1 RAIN_BLUE
+    r, g, b = (round(255 + (c - 255) * rain) for c in RAIN_BLUE)
     pos = rl.Vector2(rect.x + (rect.width - texture.width) / 2, rect.y + y - texture.height / 2)
-    rl.draw_texture_ex(texture, pos, 0.0, 1.0, rl.Color(255, 255, 255, round(255 * alpha)))
+    rl.draw_texture_ex(texture, pos, 0.0, 1.0, rl.Color(r, g, b, round(255 * alpha)))
