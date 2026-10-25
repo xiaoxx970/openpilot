@@ -529,6 +529,12 @@ struct OnroadEventIC @0xcd96dafb67a082d0 {
   }
 }
 
+# golf8 fork: Event slot customReservedRawData2 (@126), a slot reserved for forks
+struct SelfdriveStateIC @0xc6d78ebfcfca1920 {
+  rainLevel @0 :UInt8;   # 0 dry, 1 rain, 2 heavy rain, held a while after it stops
+  rainMode @1 :Bool;     # the rain following distance is selected
+}
+
 struct ControlsStateIC @0xb057204d7deadf3f {
   modelDesiredCurvature @0 :Float32;
   curvatureLearning @1 :CurvatureLearning;
@@ -564,6 +570,9 @@ struct CarStateIC @0xfc6241ed8877b611 {
   engineIdle @8 :Bool;
   brakeRequested @9 :Bool;
   driverDoorOpen @10 :Bool;
+  rainAmount @11 :Float32;       # rain sensor amount, 0-100 %
+  rainWiperRequest @12 :UInt8;   # wiper speed the rain sensor asks for, 0-7
+  wiperSwitch @13 :UInt8;        # wiper stalk: 0 off, 1 interval/auto, 2 stage 1, 3 stage 2
 
   struct BatteryDetails {
     capacity @0 :Float32;
