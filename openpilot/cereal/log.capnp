@@ -2649,7 +2649,7 @@ struct Event {
     # DON'T change anything after the "@"
     customReservedRawData0 @124 :Data;
     customReservedRawData1 @125 :Data;
-    customReservedRawData2 @126 :Data;
+    selfdriveStateIC @126 :Custom.SelfdriveStateIC;  # golf8 fork, was customReservedRawData2
 
     # DO change the name of the field and struct
     # DON'T change the ID (e.g. @107)
