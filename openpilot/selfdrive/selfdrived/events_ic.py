@@ -50,4 +50,13 @@ EVENTS_IC: dict[int, dict[str, Alert | AlertCallbackType]] = {
       AlertStatus.userPrompt, AlertSize.mid,
       Priority.HIGH, VisualAlert.none, AudibleAlert.warningImmediateSystem, .1),
   },
+  # The radar's own ACC disagreed with TSK and faulted. openpilot keeps its radar leads, but the radar no longer
+  # asks for an engine restart when the lead pulls away from a stop, until ignition off.
+  EventNameIC.radarAccFault: {
+    ET.PERMANENT: Alert(
+      "Radar ACC Fault",
+      "No auto engine restart until ignition off",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 6.),
+  },
 }
