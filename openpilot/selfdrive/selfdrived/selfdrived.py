@@ -171,6 +171,7 @@ class SelfdriveD:
     self.distance_display = DistanceDisplay()
     self.rain_follow_enabled = self.params.get_bool("RainFollowDistance")
     self.rain_detector = RainDetector()
+    self.radar_acc_fault_prev = False
     self.rain_follow = RainFollow()
     self.recalibrating_seen = False
     self.startup_cruise_checked = False
@@ -336,6 +337,10 @@ class SelfdriveD:
         self.events_ic.add(EventNameIC.steerFaultWarning)
       if cs_ic.radarDisableFailed:
         self.events_ic.add(EventNameIC.radarDisableFailed)
+      if cs_ic.radarAccFault and not self.radar_acc_fault_prev:
+        cloudlog.event("radar ACC fault", status=cs_ic.radarAccStatus, enabled=self.enabled, error=True)
+        self.events_ic.add(EventNameIC.radarAccFault)
+      self.radar_acc_fault_prev = cs_ic.radarAccFault
 
       # Audible alert when stock cruise was already on at startup, since openpilot will cancel it
       if not self.startup_cruise_checked:
