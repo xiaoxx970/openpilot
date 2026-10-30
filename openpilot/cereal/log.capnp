@@ -2666,7 +2666,7 @@ struct Event {
     modelDataV2SP @116 :Custom.ModelDataV2SP;
     gpsLocationSP @136 :Custom.GpsLocationSP;
     customReserved11 @137 :Custom.CustomReserved11;
-    customReserved12 @138 :Custom.CustomReserved12;
+    roadEventsIC @138 :Custom.RoadEventsIC;
     onroadEventsIC @139 :Custom.OnroadEventIC;
     controlsStateIC @140 :Custom.ControlsStateIC;
     longitudinalPlanIC @141 :Custom.LongitudinalPlanIC;
