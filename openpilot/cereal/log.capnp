@@ -2653,7 +2653,7 @@ struct Event {
     liveMapDataSP @115 :Custom.LiveMapDataSP;
     modelDataV2SP @116 :Custom.ModelDataV2SP;
     gpsLocationSP @136 :Custom.GpsLocationSP;
-    customReserved11 @137 :Custom.CustomReserved11;
+    navRouteIC @137 :Custom.NavRouteIC;
     roadEventsIC @138 :Custom.RoadEventsIC;
     selfdriveStateIC @139 :Custom.SelfdriveStateIC;
     controlsStateIC @140 :Custom.ControlsStateIC;
