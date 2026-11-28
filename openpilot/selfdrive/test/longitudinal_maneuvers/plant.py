@@ -7,7 +7,8 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.realtime import Ratekeeper, DT_MDL
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.modeld.constants import ModelConstants
-from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
+from openpilot.common.params import Params
+from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner, TRAFFIC_FOLLOW_PARAM
 from openpilot.selfdrive.controls.radard import _LEAD_ACCEL_TAU
 
 
@@ -15,7 +16,8 @@ class Plant:
   messaging_initialized = False
 
   def __init__(self, lead_relevancy=False, speed=0.0, distance_lead=2.0,
-               enabled=True, only_lead2=False, only_radar=False, personality=0, force_decel=False, rain_level=0):
+               enabled=True, only_lead2=False, only_radar=False, personality=0, force_decel=False, rain_level=0,
+               traffic_follow=False):
     self.rate = 1. / DT_MDL
 
     if not Plant.messaging_initialized:
@@ -51,6 +53,8 @@ class Plant:
     from opendbc.car.honda.values import CAR
     from opendbc.car.honda.interface import CarInterface
 
+    # written every time, so one maneuver's toggle never carries into the next
+    Params().put_bool(TRAFFIC_FOLLOW_PARAM, traffic_follow)
     CP = CarInterface.get_non_essential_params(CAR.HONDA_CIVIC)
     CP_SP = CarInterface.get_non_essential_params_sp(CP, CAR.HONDA_CIVIC)
     self.planner = LongitudinalPlanner(CP, CP_SP, init_v=self.speed)

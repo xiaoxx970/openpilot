@@ -157,6 +157,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"EnableSpeedLimitControl", {PERSISTENT, BOOL}},
     {"VwVisionCarTypes", {PERSISTENT, BOOL, "0"}},
     {"RainFollowDistance", {PERSISTENT, BOOL, "0"}},
+    {"AggressiveTrafficFollow", {PERSISTENT, BOOL, "0"}},
     {"CurveSpeedDriverProfile", {PERSISTENT, BOOL, "0"}},
     {"VwRoadEventPrompts", {PERSISTENT, INT, "0"}},  // 0 off, 1 while openpilot's ACC is on, 2 always
     {"VwBaiduOnline", {PERSISTENT, BOOL, "0"}},

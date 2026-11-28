@@ -579,6 +579,8 @@ struct LongitudinalPlanIC @0xbd443b539493bc68 {
   # rain mode (the rain following distance selected): both ramp in and out
   rainAccelCap @10 :Float32;       # positive accel cap, m/s^2 (ACCEL_MAX when not in rain mode)
   rainCurveLatScale @11 :Float32;  # share of the curve-speed profile's comfortable lateral accel (1 when not in rain mode)
+  tFollow @12 :Float32;              # time gap the MPC follows with, s
+  trafficFollowWeight @13 :Float32;  # share of aggressive's slow-traffic following in (AggressiveTrafficFollow), 0-1
 }
 
 struct CarStateIC @0xfc6241ed8877b611 {

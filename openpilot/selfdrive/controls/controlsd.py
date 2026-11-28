@@ -283,6 +283,10 @@ class Controls(ControlsExt):
     else:
       hudControl.leadDistanceBars = self.sm['selfdriveState'].personality.raw + 1
       CC_IC.hudLeadFollowTime = get_T_FOLLOW(hudControl.leadDistanceBars - 1)
+    # the gap marker follows the planner's time gap where it is shortened for slow traffic
+    plan_ic = self.sm['longitudinalPlanIC']
+    if plan_ic.trafficFollowWeight > 0. and plan_ic.tFollow > 0.:
+      CC_IC.hudLeadFollowTime = plan_ic.tFollow
     hudControl.visualAlert = self.sm['selfdriveState'].alertHudVisual
 
     # Report a lane line to the car's HUD only while the model actually sees it, per side

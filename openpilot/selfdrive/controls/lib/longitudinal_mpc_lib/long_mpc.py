@@ -89,6 +89,28 @@ RAIN_STOP_DISTANCE_ADD = 1.0
 def get_rain_T_FOLLOW(v_ego, heavy=False):
   return float(np.interp(v_ego, RAIN_T_FOLLOW_BP, RAIN_T_FOLLOW_V)) + (HEAVY_RAIN_T_FOLLOW_ADD if heavy else 0.)
 
+# Aggressive in slow traffic (AggressiveTrafficFollow): a shorter time gap below 30 km/h, fading back to aggressive's by
+# 60 km/h, so a car in the next lane finds less room to cut in. Like FrogPilot's traffic mode below 30 km/h (1.0 s), but
+# by speed instead of a mode. In rain the gap shortens to TRAFFIC_RAIN_T_FOLLOW, fading into rain's own by the same speed.
+# The stop distance is unchanged: op already stops ~4.0 m behind, the owner 3.7 m (2026-11-05).
+TRAFFIC_FOLLOW_BP = [30. / 3.6, 60. / 3.6]
+TRAFFIC_T_FOLLOW = 1.0
+TRAFFIC_RAIN_T_FOLLOW = 1.25
+
+def get_traffic_weight(v_ego):
+  # 1 in slow traffic, 0 from 60 km/h
+  return float(np.interp(v_ego, TRAFFIC_FOLLOW_BP, [1., 0.]))
+
+def get_follow_T(personality, v_ego, rain_mode=False, heavy_rain=False, traffic_weight=0.):
+  # The time gap to follow with: rain's in rain mode, else the personality's, either pulled toward the slow-traffic gap
+  if rain_mode:
+    t_follow = get_rain_T_FOLLOW(v_ego, heavy_rain)
+    t_traffic = TRAFFIC_RAIN_T_FOLLOW + (HEAVY_RAIN_T_FOLLOW_ADD if heavy_rain else 0.)
+  else:
+    t_follow = get_T_FOLLOW(personality)
+    t_traffic = TRAFFIC_T_FOLLOW
+  return t_follow + traffic_weight * min(t_traffic - t_follow, 0.)
+
 # The lead's future speed: the radar extrapolation (it carries the measured acceleration) for the first second, then the
 # model's own predicted lead speed (leadsV3, anchored on the radar speed) by 3 s, like FrogPilot's human-like following. The
 # radar extrapolation lets a braking lead stop braking within about a second; the model sees it braking on to a stop, so

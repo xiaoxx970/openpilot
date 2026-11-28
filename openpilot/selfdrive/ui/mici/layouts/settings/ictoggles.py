@@ -17,6 +17,7 @@ class ICTogglesLayoutMici(NavScroller):
     enable_sl_control           = BigParamControl("VW: Speed Limit Control", "EnableSpeedLimitControl")
     enable_car_types            = BigParamControl("VW: Car Types on Cluster", "VwVisionCarTypes")
     enable_rain_follow          = BigParamControl("VW: Rain Following Distance", "RainFollowDistance")
+    enable_traffic_follow       = BigParamControl("VW: Aggressive Follows Closer in Traffic", "AggressiveTrafficFollow")
     enable_curve_profile        = BigParamControl("VW: Curve Speed from Driver Profile", "CurveSpeedDriverProfile")
     self._road_events           = BigMultiParamToggle("VW: Road Prompts", "VwRoadEventPrompts", ROAD_EVENT_PROMPTS)
     enable_baidu_online         = BigParamControl("VW: Baidu Traffic & Speed Limits", "VwBaiduOnline")
@@ -41,6 +42,7 @@ class ICTogglesLayoutMici(NavScroller):
       enable_sl_control,
       enable_car_types,
       enable_rain_follow,
+      enable_traffic_follow,
       enable_curve_profile,
       self._road_events,
       enable_baidu_online,
@@ -63,6 +65,7 @@ class ICTogglesLayoutMici(NavScroller):
       ("EnableSpeedLimitControl", enable_sl_control),
       ("VwVisionCarTypes", enable_car_types),
       ("RainFollowDistance", enable_rain_follow),
+      ("AggressiveTrafficFollow", enable_traffic_follow),
       ("CurveSpeedDriverProfile", enable_curve_profile),
       ("VwBaiduOnline", enable_baidu_online),
       ("EnableSpeedLimitPredicative", enable_sl_pred_control),

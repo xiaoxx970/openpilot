@@ -38,6 +38,11 @@ DESCRIPTIONS = {
     "When the rain sensor or wiper stalk says it rains, switch to a rain following distance one step past relaxed " +
     "(1.75 s, more above 80 km/h) and back when it stops. The distance button also reaches it while it rains."
   ),
+  "AggressiveTrafficFollow": tr_noop(
+    "In slow traffic the aggressive distance follows closer to leave less room to cut in: 1.0 s below 30 km/h " +
+    "(1.25 s in rain), back to aggressive's 1.25 s by 60 km/h. It also closes a gap that opens sooner, " +
+    "from a stop too. The stop distance and the other distances are unchanged."
+  ),
   "CurveSpeedDriverProfile": tr_noop(
     "Curve speed from your own driving instead of Smart Cruise Control (Vision)'s fixed limit: lateral accel by speed, " +
     "braking planned ahead of the curve from the camera and the offline map's road, a steady target inside it and " +
@@ -113,6 +118,12 @@ class ICTogglesLayout(Widget):
       "RainFollowDistance": (
         lambda: tr("VW: Rain Following Distance"),
         DESCRIPTIONS["RainFollowDistance"],
+        "chffr_wheel.png",
+        False,
+      ),
+      "AggressiveTrafficFollow": (
+        lambda: tr("VW: Aggressive Follows Closer in Traffic"),
+        DESCRIPTIONS["AggressiveTrafficFollow"],
         "chffr_wheel.png",
         False,
       ),

@@ -13,7 +13,7 @@ from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_T_FOLLOW, get_safe_obstacle_distance, get_stopped_equivalence_factor, \
-                                                                       get_rain_T_FOLLOW, RAIN_STOP_DISTANCE_ADD, STOP_DISTANCE
+                                                                       get_follow_T, get_traffic_weight, RAIN_STOP_DISTANCE_ADD, STOP_DISTANCE
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, get_speed_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.cereal import log
@@ -72,6 +72,17 @@ PULL_AWAY_JERK = 1.                    # m/s^3 the allowance rises at
 PULL_AWAY_RELEASE_JERK = 1.5           # m/s^3 it falls at once the lead stops pulling away
 PULL_AWAY_MODEL_VETO = -0.2            # m/s^2; as the model asks to slow from 0 down to this, the allowance is taken away at once
 PULL_AWAY_SPEED_BP = [3., 6.]          # m/s it fades in over; launches from a stop stay with the model
+# Aggressive in slow traffic (AggressiveTrafficFollow, by get_traffic_weight: full below 30 km/h, none from 60) also closes
+# an opened gap sooner. In 4.9 h of op long below 60 km/h (2026-10-01 to 11-08), 11 of 18 cut-ins came with the gap 1.3x
+# or more beyond the desired distance, a lead pulling away or being caught up with, and the two aggressive launches from a
+# stop trailed the desired distance by 8 and 17 m after 10 s (analysis-output/jam-cutin-20261128). So there cruise may run
+# up to TRAFFIC_LEAD_CLOSE_MAX_SPEED faster than the lead, closing the extra gap over TRAFFIC_LEAD_CLOSE_TIME, and the pull-
+# away allowance fades in from TRAFFIC_PULL_AWAY_SPEED_BP, a launch from a stop included
+TRAFFIC_LEAD_CLOSE_MAX_SPEED = 10. * CV.KPH_TO_MS
+TRAFFIC_LEAD_CLOSE_TIME = 10.
+TRAFFIC_PULL_AWAY_SPEED_BP = [0.5, 2.]
+TRAFFIC_FOLLOW_PARAM = "AggressiveTrafficFollow"
+TRAFFIC_FOLLOW_READ_PERIOD = 1.  # s between reads of the toggle
 # While a radar lead is followed, the e2e candidate only counts where it asks to slow by more than a personality margin below
 # the lead-aware plan (the lower of the MPC and cruise). The model has no personality input and, since upstream dropped the
 # chill mode, is always in the min(): on 2026-10-25 (aggressive, 80 km/h) the car slowed for a lead 80 m ahead with a desired
@@ -154,7 +165,7 @@ class LeadClosingLimit:
     self.lead_lost_time = 0.
     self.v_target = FirstOrderFilter(0., LEAD_CLOSE_FILTER_TAU, dt)
 
-  def update(self, v_cruise, v_ego, lead, personality, t_follow=None):
+  def update(self, v_cruise, v_ego, lead, personality, t_follow=None, traffic_weight=0.):
     # Returns the cruise target and whether the lead cap is what set it
     if not lead.present:
       self.lead_lost_time += self.dt
@@ -167,7 +178,9 @@ class LeadClosingLimit:
       t_follow = get_T_FOLLOW(personality)
     desired_distance = get_safe_obstacle_distance(v_ego, t_follow) - get_stopped_equivalence_factor(lead.vLead)
     gap = lead.dRel - desired_distance
-    close_speed = float(np.clip(gap / LEAD_CLOSE_TIME, LEAD_CLOSE_MIN_SPEED, LEAD_CLOSE_MAX_SPEED))
+    close_time = LEAD_CLOSE_TIME + traffic_weight * (TRAFFIC_LEAD_CLOSE_TIME - LEAD_CLOSE_TIME)
+    max_speed = LEAD_CLOSE_MAX_SPEED + traffic_weight * (TRAFFIC_LEAD_CLOSE_MAX_SPEED - LEAD_CLOSE_MAX_SPEED)
+    close_speed = float(np.clip(gap / close_time, LEAD_CLOSE_MIN_SPEED, max_speed))
     # 2026-10-26 19:54: after a lane change, a car stopped 36 m ahead was crept up on at 1-2 km/h for 8 s
     stopped = float(np.interp(lead.vLead, LEAD_CLOSE_STOPPED_BP, [1., 0.]))
     stop_gap = lead.dRel - STOP_DISTANCE
@@ -201,7 +214,7 @@ class PullAwayAssist:
     self.a_lead.x = 0.
     self.allowance = 0.
 
-  def update(self, a_e2e, a_mpc, lead, v_ego, personality, t_follow=None):
+  def update(self, a_e2e, a_mpc, lead, v_ego, personality, t_follow=None, traffic_weight=0.):
     target = 0.
     if lead.present and lead.radar:
       a_lead = self.a_lead.update(lead.aLeadK)
@@ -211,7 +224,8 @@ class PullAwayAssist:
       desired_distance = get_safe_obstacle_distance(v_ego, t_follow) - get_stopped_equivalence_factor(lead.vLead)
       if a_lead > PULL_AWAY_MIN_LEAD_ACCEL and v_rel > PULL_AWAY_MIN_REL_SPEED and lead.dRel > desired_distance:
         target = min(a_lead + PULL_AWAY_REL_SPEED_GAIN * max(v_rel, 0.), personality_value(personality, PULL_AWAY_MAX_ACCEL))
-        target *= float(np.interp(v_ego, PULL_AWAY_SPEED_BP, [0., 1.]))
+        target *= max(float(np.interp(v_ego, PULL_AWAY_SPEED_BP, [0., 1.])),
+                      traffic_weight * float(np.interp(v_ego, TRAFFIC_PULL_AWAY_SPEED_BP, [0., 1.])))
     else:
       self.a_lead.x = 0.
     jerk = PULL_AWAY_JERK if target > self.allowance else PULL_AWAY_RELEASE_JERK
@@ -441,11 +455,15 @@ def get_lead_distance(radarState):
   return 0
 
 
-def get_follow_distance(ss_ic, personality, v_ego):
+def get_follow_distance(ss_ic, personality, v_ego, traffic_weight=0.):
   # Returns the time gap and the stop distance added to the MPC's
-  if ss_ic.rainMode:
-    return get_rain_T_FOLLOW(v_ego, ss_ic.rainLevel >= 2), RAIN_STOP_DISTANCE_ADD
-  return get_T_FOLLOW(personality), 0.
+  t_follow = get_follow_T(personality, v_ego, ss_ic.rainMode, ss_ic.rainLevel >= 2, traffic_weight)
+  return t_follow, RAIN_STOP_DISTANCE_ADD if ss_ic.rainMode else 0.
+
+
+def get_traffic_follow_weight(enabled, personality, v_ego):
+  # How far aggressive's slow-traffic following is in (AggressiveTrafficFollow): only for the stored aggressive, rain too
+  return get_traffic_weight(v_ego) if enabled and personality == log.LongitudinalPersonality.aggressive else 0.
 
 
 def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, dt, personality=log.LongitudinalPersonality.standard, lead_capped=False):
@@ -485,6 +503,10 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.model_stop_blend = ModelStopBlend(self.dt)
     self.rain_accel_cap = RainAccelCap(self.dt)
     self.params = Params()
+    self.traffic_follow_enabled = self.params.get_bool(TRAFFIC_FOLLOW_PARAM)
+    self.traffic_follow_read_timer = 0.
+    self.t_follow = 0.
+    self.traffic_weight = 0.
     try:
       saved = self.params.get(COAST_BAND_PARAM)
     except Exception:
@@ -539,7 +561,13 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
     else:
       self.mpc.set_cur_state(v_ego, sm['carState'].aEgo)
-    t_follow, stop_distance_add = get_follow_distance(sm['selfdriveStateIC'], sm['selfdriveState'].personality, v_ego)
+    self.traffic_follow_read_timer += self.dt
+    if self.traffic_follow_read_timer >= TRAFFIC_FOLLOW_READ_PERIOD:
+      self.traffic_follow_read_timer = 0.
+      self.traffic_follow_enabled = self.params.get_bool(TRAFFIC_FOLLOW_PARAM)
+    traffic_weight = get_traffic_follow_weight(self.traffic_follow_enabled, sm['selfdriveState'].personality, v_ego)
+    t_follow, stop_distance_add = get_follow_distance(sm['selfdriveStateIC'], sm['selfdriveState'].personality, v_ego, traffic_weight)
+    self.t_follow, self.traffic_weight = t_follow, traffic_weight
     self.mpc.update(sm['radarState'], personality=sm['selfdriveState'].personality, t_follow=t_follow, stop_distance_add=stop_distance_add,
                     model_leads=sm['modelV2'].leadsV3)
 
@@ -563,7 +591,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
     output_a_target_mpc = self.model_stop_blend.update(output_a_target_e2e, output_a_target_mpc, sm['radarState'].leadOne, v_ego)
 
-    v_cruise, lead_capped = self.lead_closing_limit.update(v_cruise, v_ego, sm['radarState'].leadOne, sm['selfdriveState'].personality, t_follow)
+    v_cruise, lead_capped = self.lead_closing_limit.update(v_cruise, v_ego, sm['radarState'].leadOne, sm['selfdriveState'].personality, t_follow,
+                                                           traffic_weight)
     self.a_cruise = get_cruise_accel(v_cruise, v_ego, self.a_cruise, self.dt, sm['selfdriveState'].personality, lead_capped)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
@@ -571,7 +600,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     output_a_target_e2e = self.e2e_deadband.update(output_a_target_e2e, min(output_a_target_mpc, self.a_cruise), sm['radarState'].leadOne,
                                                    sm['modelV2'], v_ego, sm['selfdriveState'].personality, t_follow)
     output_a_target_e2e = self.pull_away.update(output_a_target_e2e, output_a_target_mpc, sm['radarState'].leadOne, v_ego,
-                                                sm['selfdriveState'].personality, t_follow)
+                                                sm['selfdriveState'].personality, t_follow, traffic_weight)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
@@ -639,6 +668,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     plan_ic_send.valid = sm.all_checks()
     plan_ic_send.longitudinalPlanIC.leadDistance = get_lead_distance(sm['radarState'])
     plan_ic_send.longitudinalPlanIC.vTarget = float(self.output_v_target)
+    plan_ic_send.longitudinalPlanIC.tFollow = float(self.t_follow)
+    plan_ic_send.longitudinalPlanIC.trafficFollowWeight = float(self.traffic_weight)
     hold = self.coast_band_hold
     plan_ic_send.longitudinalPlanIC.coastBandLow, plan_ic_send.longitudinalPlanIC.coastBandHigh = (float(e) for e in hold.last_edges)
     plan_ic_send.longitudinalPlanIC.coastBandOffset = float(hold.coast_offset)

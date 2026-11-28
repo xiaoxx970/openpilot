@@ -21,6 +21,7 @@ class Maneuver:
     self.personality = kwargs.get("personality", 0)
     self.force_decel = kwargs.get("force_decel", False)
     self.rain_level = kwargs.get("rain_level", 0)
+    self.traffic_follow = kwargs.get("traffic_follow", False)
 
     self.duration = duration
     self.title = title
@@ -36,6 +37,7 @@ class Maneuver:
       personality=self.personality,
       force_decel=self.force_decel,
       rain_level=self.rain_level,
+      traffic_follow=self.traffic_follow,
     )
 
     valid = True
