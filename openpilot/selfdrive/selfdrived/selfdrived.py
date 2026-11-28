@@ -611,7 +611,7 @@ class SelfdriveD:
       clear_event_types.add(ET.NO_ENTRY)
 
     mode = self.follow.mode(self.personality)
-    pers = 'rain' if mode == FollowDistance.RAIN else 'traffic jam' if mode == FollowDistance.JAM else LONGITUDINAL_PERSONALITY_MAP[self.personality]
+    pers = 'rain' if mode == FollowDistance.RAIN else 'jam ahead' if mode == FollowDistance.JAM_AHEAD else LONGITUDINAL_PERSONALITY_MAP[self.personality]
     callback_args = [self.CP, CS, self.sm, self.is_metric,
                      self.state_machine.soft_disable_timer, pers]
 
@@ -675,7 +675,7 @@ class SelfdriveD:
     ss_ic = ss_ic_msg.selfdriveStateIC
     ss_ic.rainLevel = self.rain_detector.level
     ss_ic.rainMode = self.follow.rain.active
-    ss_ic.jamMode = self.follow.mode(self.personality) == FollowDistance.JAM
+    ss_ic.jamAheadMode = self.follow.mode(self.personality) == FollowDistance.JAM_AHEAD
     self.pm.send('selfdriveStateIC', ss_ic_msg)
 
     # onroadEventsSP - logged every second or on change

@@ -67,7 +67,7 @@ class LongIndicator(Widget):
     sm = ui_state.sm
     now = rl.get_time()
     rain_mode = sm.alive['selfdriveStateIC'] and sm['selfdriveStateIC'].rainMode
-    jam_mode = sm.alive['selfdriveStateIC'] and sm['selfdriveStateIC'].jamMode and not rain_mode
+    jam_ahead = sm.alive['selfdriveStateIC'] and sm['selfdriveStateIC'].jamAheadMode and not rain_mode
     # the rain distance sits one step past relaxed: all bars, in blue; a traffic jam ahead's is relaxed, in orange
     personality = 3 if rain_mode else sm['selfdriveState'].personality.raw
     if self._personality is not None and personality != self._personality:
@@ -84,7 +84,7 @@ class LongIndicator(Widget):
 
     count = personality + 1
     rain_alpha = self._rain_filter.update(float(rain_mode))
-    jam_alpha = self._jam_filter.update(float(jam_mode))
+    jam_alpha = self._jam_filter.update(float(jam_ahead))
     white_lit = max(0., 1. - rain_alpha - jam_alpha)
     for i, ((white, green), y, (active_f, green_f)) in enumerate(zip(self._txt_distance, (122, 136, 152), self._distance_filters, strict=True)):
       active = active_f.update(float(i < count))

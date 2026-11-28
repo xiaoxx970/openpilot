@@ -557,7 +557,7 @@ struct RoadEventsIC @0x9ccdc8676701b412 {
 struct SelfdriveStateIC @0xcd96dafb67a082d0 {
   rainLevel @0 :UInt8;   # 0 dry, 1 rain, 2 heavy rain, held a while after it stops
   rainMode @1 :Bool;     # the rain following distance is selected
-  jamMode @2 :Bool;      # the relaxed following distance is selected for a traffic jam ahead (selfdriveState.personality)
+  jamAheadMode @2 :Bool; # the relaxed following distance is selected for a traffic jam ahead (selfdriveState.personality)
 }
 
 struct ControlsStateIC @0xb057204d7deadf3f {
