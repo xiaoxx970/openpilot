@@ -3,7 +3,7 @@ from openpilot.selfdrive.selfdrived.follow_distance import FollowDistance
 from openpilot.selfdrive.selfdrived.rain_follow import RAIN_POSITION
 
 Personality = log.LongitudinalPersonality
-NONE, RAIN, JAM = FollowDistance.NONE, FollowDistance.RAIN, FollowDistance.JAM
+NONE, RAIN, JAM = FollowDistance.NONE, FollowDistance.RAIN, FollowDistance.JAM_AHEAD
 
 
 class TestFollowDistance:
