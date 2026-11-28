@@ -46,9 +46,9 @@ class LongIndicator(Widget):
     personality = ui_state.sm['selfdriveState'].personality.raw if live else ui_state.personality_param
     # the rain distance sits one step past relaxed; a traffic jam ahead's is relaxed (selfdriveState already says so)
     rain_mode = live and ui_state.sm.alive['selfdriveStateIC'] and ui_state.sm['selfdriveStateIC'].rainMode
-    jam_mode = live and ui_state.sm.alive['selfdriveStateIC'] and ui_state.sm['selfdriveStateIC'].jamMode and not rain_mode
+    jam_ahead = live and ui_state.sm.alive['selfdriveStateIC'] and ui_state.sm['selfdriveStateIC'].jamAheadMode and not rain_mode
     rain = self._rain_filter.update(float(rain_mode))
-    jam = self._jam_filter.update(float(jam_mode))
+    jam = self._jam_filter.update(float(jam_ahead))
     if rain_mode:
       personality = 2
     lit_alpha = 0.9 + (0.63 - 0.9) * disengaged
