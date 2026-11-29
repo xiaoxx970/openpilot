@@ -110,3 +110,59 @@ class TestBlendful(OpenpilotTestCase):
     assert self.bf.trust == 0.0
     assert abs(out[0]) < abs(start)
     assert abs(out[-1]) < 1e-6
+
+
+def drive_curves(bf, seconds, v=20.0, k=0.0, **kw):
+  out = [bf.update(frame(k=k, **kw), v, True, k, curves_only=True) for _ in range(int(seconds / DT_MDL))]
+  return np.array(out) * v ** 2
+
+
+class TestBlendfulCurvesOnly(OpenpilotTestCase):
+  K = 0.003  # right curve, 1.2 m/s^2 at 20 m/s; + y is its inside
+
+  def setup_method(self):
+    self.bf = Blendful()
+
+  def test_straight_left_alone(self):
+    # the model holding a line off center on a straight (cones, no guardrail) is not pulled back
+    for center in (0.5, -0.5):
+      bf = Blendful()
+      assert np.abs(drive_curves(bf, 10.0, center=center)).max() < 1e-6
+
+  def test_cut_past_allowance_pushed_out(self):
+    push = drive_curves(self.bf, 6.0, k=self.K, plan=0.6)
+    assert push[-1] < -0.02  # outward, toward - y
+    assert np.all(np.diff(push) >= -BUILD * DT_MDL - 1e-9)
+    # pushed out less than full centering would
+    full = drive(Blendful(), 6.0, k=self.K, plan=0.6)
+    assert full[-1] < push[-1]
+
+  def test_small_cut_and_outside_left_alone(self):
+    for plan in (0.15, -0.5):
+      bf = Blendful()
+      assert np.abs(drive_curves(bf, 6.0, k=self.K, plan=plan)).max() < 1e-6, plan
+
+  def test_fades_in_with_lateral_accel(self):
+    pushes = []
+    for ay in (0.4, 0.8, 1.2):
+      bf = Blendful()
+      pushes.append(drive_curves(bf, 8.0, k=ay / 400., plan=0.8)[-1])
+    assert abs(pushes[0]) < 1e-6
+    assert pushes[2] < pushes[1] < 0
+
+  def test_fades_out_after_the_curve(self):
+    drive_curves(self.bf, 6.0, k=self.K, plan=0.6)
+    w0 = self.bf.curve_weight
+    weights = []
+    for _ in range(int(3.0 / DT_MDL)):
+      self.bf.update(frame(), 20.0, True, 0.0, curves_only=True)
+      weights.append(self.bf.curve_weight)
+    weights = np.array(weights)
+    assert np.all(np.diff(weights) <= 0)
+    assert 0.25 * w0 < weights[int(1.5 / DT_MDL) - 1] < 0.5 * w0  # ~1.5 s time constant
+    assert weights[-1] < 0.2 * w0
+
+  def test_slow_curves_left_alone(self):
+    v = 6.0
+    push = drive_curves(self.bf, 6.0, v=v, k=1.2 / v ** 2, plan=0.6)
+    assert np.abs(push).max() < 1e-6
