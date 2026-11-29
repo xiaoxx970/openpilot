@@ -5,7 +5,6 @@ from opendbc.car.honda.values import CAR
 from opendbc.car.structs import car
 from openpilot.cereal import custom, log
 from openpilot.common.constants import CV
-from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner, TRAFFIC_FOLLOW_PARAM
@@ -13,6 +12,17 @@ from openpilot.selfdrive.controls.radard import KalmanParams, RADAR_TO_CAMERA, T
 from openpilot.selfdrive.modeld.constants import ModelConstants
 
 LEAD_STEPS = (np.asarray(ModelConstants.LEAD_T_IDXS) / DT_MDL).astype(int)
+
+
+class _PlannerParams:
+  def __init__(self, params, traffic_follow):
+    self._params, self._traffic_follow = params, traffic_follow
+
+  def get_bool(self, key, *args, **kwargs):
+    return self._traffic_follow if key == TRAFFIC_FOLLOW_PARAM else self._params.get_bool(key, *args, **kwargs)
+
+  def __getattr__(self, name):
+    return getattr(self._params, name)
 
 
 class Maneuver:
@@ -127,9 +137,10 @@ class Maneuver:
   def evaluate(self):
     CP = CarInterface.get_non_essential_params(CAR.HONDA_CIVIC)
     CP_SP = CarInterface.get_non_essential_params_sp(CP, CAR.HONDA_CIVIC)
-    # written every time, so one maneuver's toggle never carries into the next
-    Params().put_bool(TRAFFIC_FOLLOW_PARAM, self.traffic_follow)
     self.planner = LongitudinalPlanner(CP, CP_SP, init_v=self.v_ego[0])
+    # the toggle per maneuver, not the shared param, so maneuvers running side by side never see each other's
+    self.planner.params = _PlannerParams(self.planner.params, self.traffic_follow)
+    self.planner.traffic_follow_enabled = self.traffic_follow
     self.track = Track(0, float(self.v_lead[0]), KalmanParams(DT_MDL))
     for i in range(len(self.t) - 1):
       self._step(i)
