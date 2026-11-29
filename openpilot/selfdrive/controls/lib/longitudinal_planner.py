@@ -72,7 +72,7 @@ PULL_AWAY_JERK = 1.                    # m/s^3 the allowance rises at
 PULL_AWAY_RELEASE_JERK = 1.5           # m/s^3 it falls at once the lead stops pulling away
 PULL_AWAY_MODEL_VETO = -0.2            # m/s^2; as the model asks to slow from 0 down to this, the allowance is taken away at once
 PULL_AWAY_SPEED_BP = [3., 6.]          # m/s it fades in over; launches from a stop stay with the model
-# Aggressive in slow traffic (AggressiveTrafficFollow, by get_traffic_weight: full below 30 km/h, none from 60) also closes
+# Aggressive in slow traffic (AggressiveTrafficFollow, by get_traffic_weight: full below 15 km/h, none from 40) also closes
 # an opened gap sooner. In 4.9 h of op long below 60 km/h (2026-10-01 to 11-08), 11 of 18 cut-ins came with the gap 1.3x
 # or more beyond the desired distance, a lead pulling away or being caught up with, and the two aggressive launches from a
 # stop trailed the desired distance by 8 and 17 m after 10 s (analysis-output/jam-cutin-20261128). So there cruise may run
@@ -83,6 +83,12 @@ TRAFFIC_LEAD_CLOSE_TIME = 10.
 TRAFFIC_PULL_AWAY_SPEED_BP = [0.5, 2.]
 TRAFFIC_FOLLOW_PARAM = "AggressiveTrafficFollow"
 TRAFFIC_FOLLOW_READ_PERIOD = 1.  # s between reads of the toggle
+# ...and below TRAFFIC_STOP_CUT_BP[0] follows TRAFFIC_STOP_DISTANCE_CUT closer than the MPC's STOP_DISTANCE, at a stop too,
+# fading out by TRAFFIC_STOP_CUT_BP[1]: the gap is the time gap times speed plus one constant, so it shrinks evenly as traffic
+# slows, nothing opens up while stopping and a lead driving off is followed at once. op then stops ~2 m behind (radar
+# distance; it stopped ~4 m behind, the owner 1.8 m in the 11-28 jams, 2.9 m in Oct-Nov)
+TRAFFIC_STOP_DISTANCE_CUT = 2.
+TRAFFIC_STOP_CUT_BP = [15. * CV.KPH_TO_MS, 30. * CV.KPH_TO_MS]
 # While a radar lead is followed, the e2e candidate only counts where it asks to slow by more than a personality margin below
 # the lead-aware plan (the lower of the MPC and cruise). The model has no personality input and, since upstream dropped the
 # chill mode, is always in the min(): on 2026-10-25 (aggressive, 80 km/h) the car slowed for a lead 80 m ahead with a desired
@@ -458,7 +464,10 @@ def get_lead_distance(radarState):
 def get_follow_distance(ss_ic, personality, v_ego, traffic_weight=0.):
   # Returns the time gap and the stop distance added to the MPC's
   t_follow = get_follow_T(personality, v_ego, ss_ic.rainMode, ss_ic.rainLevel >= 2, traffic_weight)
-  return t_follow, RAIN_STOP_DISTANCE_ADD if ss_ic.rainMode else 0.
+  stop_cut = 0.
+  if traffic_weight > 0.:
+    stop_cut = TRAFFIC_STOP_DISTANCE_CUT * float(np.interp(v_ego, TRAFFIC_STOP_CUT_BP, [1., 0.]))
+  return t_follow, (RAIN_STOP_DISTANCE_ADD if ss_ic.rainMode else 0.) - stop_cut
 
 
 def get_traffic_follow_weight(enabled, personality, v_ego):

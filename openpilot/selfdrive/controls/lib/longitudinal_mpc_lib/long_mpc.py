@@ -89,16 +89,18 @@ RAIN_STOP_DISTANCE_ADD = 1.0
 def get_rain_T_FOLLOW(v_ego, heavy=False):
   return float(np.interp(v_ego, RAIN_T_FOLLOW_BP, RAIN_T_FOLLOW_V)) + (HEAVY_RAIN_T_FOLLOW_ADD if heavy else 0.)
 
-# Aggressive in slow traffic (AggressiveTrafficFollow): a shorter time gap below 30 km/h, fading back to aggressive's by
-# 60 km/h, so a car in the next lane finds less room to cut in. Like FrogPilot's traffic mode below 30 km/h (1.0 s), but
-# by speed instead of a mode. In rain the gap shortens to TRAFFIC_RAIN_T_FOLLOW, fading into rain's own by the same speed.
-# The stop distance is unchanged: op already stops ~4.0 m behind, the owner 3.7 m (2026-11-05).
-TRAFFIC_FOLLOW_BP = [30. / 3.6, 60. / 3.6]
-TRAFFIC_T_FOLLOW = 1.0
+# Aggressive in slow traffic (AggressiveTrafficFollow): a shorter time gap below 15 km/h, fading back to aggressive's by
+# 40 km/h, so a car in the next lane finds less room to cut in. Shorter than FrogPilot's traffic mode (1.0 s below 30 km/h),
+# and by speed instead of a mode. In rain the gap shortens to TRAFFIC_RAIN_T_FOLLOW, fading into rain's own by the same speed.
+# In slow traffic the 6 m constant also shortens (TRAFFIC_STOP_DISTANCE_CUT, in the planner): at crawl it, not the time
+# gap, made op follow ~11 m at 15 km/h where the owner follows ~4 m (2026-11-28 jams). Back to aggressive's by 40 km/h: fading
+# to 60 km/h, a lead stopping at -8 m/s^2 from 40 km/h was hit in closed loop with 0.5 s more brake lag (aggressive: 1.4 m left)
+TRAFFIC_FOLLOW_BP = [15. / 3.6, 40. / 3.6]
+TRAFFIC_T_FOLLOW = 0.8
 TRAFFIC_RAIN_T_FOLLOW = 1.25
 
 def get_traffic_weight(v_ego):
-  # 1 in slow traffic, 0 from 60 km/h
+  # 1 in slow traffic, 0 from 40 km/h
   return float(np.interp(v_ego, TRAFFIC_FOLLOW_BP, [1., 0.]))
 
 def get_follow_T(personality, v_ego, rain_mode=False, heavy_rain=False, traffic_weight=0.):

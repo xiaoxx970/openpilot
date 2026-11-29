@@ -7,8 +7,18 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.realtime import Ratekeeper, DT_MDL
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.modeld.constants import ModelConstants
-from openpilot.common.params import Params
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner, TRAFFIC_FOLLOW_PARAM
+
+
+class _PlannerParams:
+  def __init__(self, params, traffic_follow):
+    self._params, self._traffic_follow = params, traffic_follow
+
+  def get_bool(self, key, *args, **kwargs):
+    return self._traffic_follow if key == TRAFFIC_FOLLOW_PARAM else self._params.get_bool(key, *args, **kwargs)
+
+  def __getattr__(self, name):
+    return getattr(self._params, name)
 from openpilot.selfdrive.controls.radard import _LEAD_ACCEL_TAU
 
 
@@ -53,11 +63,12 @@ class Plant:
     from opendbc.car.honda.values import CAR
     from opendbc.car.honda.interface import CarInterface
 
-    # written every time, so one maneuver's toggle never carries into the next
-    Params().put_bool(TRAFFIC_FOLLOW_PARAM, traffic_follow)
     CP = CarInterface.get_non_essential_params(CAR.HONDA_CIVIC)
     CP_SP = CarInterface.get_non_essential_params_sp(CP, CAR.HONDA_CIVIC)
     self.planner = LongitudinalPlanner(CP, CP_SP, init_v=self.speed)
+    # the toggle per plant, not the shared param, so maneuvers running side by side never see each other's
+    self.planner.params = _PlannerParams(self.planner.params, traffic_follow)
+    self.planner.traffic_follow_enabled = traffic_follow
 
   @property
   def current_time(self):
