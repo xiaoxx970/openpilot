@@ -8,7 +8,7 @@ import numpy as np
 
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.sunnypilot.modeld_v2.blendful import Blendful
+from openpilot.sunnypilot.modeld_v2.blendful import Blendful, PASS_MAX
 from openpilot.sunnypilot.modeld_v2.constants import ModelConstants
 
 X = np.array(ModelConstants.X_IDXS)
@@ -87,6 +87,38 @@ class TestBlendful(OpenpilotTestCase):
     assert self.bf.going_around
     assert self.bf.trust < 0.05
     assert abs(push[-1]) < 0.01
+
+  def test_centers_a_lasting_offset(self):
+    # the model's usual spot off center is still taken out, at once and after a minute
+    push = drive(self.bf, 60.0, center=0.15)
+    assert push[int(3 / DT_MDL)] > 0.01 and push[-1] > 0.01
+    assert abs(self.bf.passed) < 0.01
+
+  def test_leaves_a_short_nudge_to_the_model(self):
+    # a few seconds 0.15 m off its usual spot (a truck alongside) is the model's, the same move as a lasting offset is not
+    drive(self.bf, 40.0)
+    nudge = drive(self.bf, 4.0, plan=0.15)
+    lasting = drive(Blendful(), 4.0, center=-0.15)
+    assert not self.bf.going_around and self.bf.trust > 0.9
+    assert abs(self.bf.passed - 0.15) < 0.03
+    assert abs(nudge[-1]) < 0.2 * abs(lasting[-1])
+    assert nudge.max() < 1e-3  # never pushes further the model's way
+
+  def test_a_long_nudge_becomes_the_usual_spot(self):
+    drive(self.bf, 40.0)
+    drive(self.bf, 90.0, plan=0.15)
+    assert abs(self.bf.passed) < 0.02
+
+  def test_leaves_no_more_than_pass_max(self):
+    drive(self.bf, 40.0)
+    drive(self.bf, 1.0, plan=0.35)
+    assert abs(self.bf.passed) <= PASS_MAX + 1e-9
+
+  def test_centers_fully_in_curves(self):
+    k = 0.003  # 1.2 m/s^2 at 20 m/s
+    drive(self.bf, 40.0, k=k)
+    drive(self.bf, 3.0, k=k, plan=0.15)
+    assert self.bf.passed == 0.0
 
   def test_fit_does_not_grow_while_trust_falls(self):
     drive(self.bf, 5.0, center=0.3)

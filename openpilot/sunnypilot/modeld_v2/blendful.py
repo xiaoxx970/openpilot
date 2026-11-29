@@ -18,6 +18,13 @@ MIN_SPEED = 5.0  # m/s
 LINE_STD = (0.2, 0.6)
 POINT_STD = 0.1
 YIELD = (0.2, 0.45)
+# On straights only the model's lasting offset in the lane (its BIAS_TIME mean) is centered: a shorter move off it, up to
+# PASS_MAX, is left to the model (a nudge away from a truck alongside), fading back to full centering in curves over PASS_AY
+# (lateral accel, m/s^2). Blendful mostly took out the model's usual ~9 cm to the left (2026-11-02..28), yet 0.1-0.2 m moves
+# away from a car alongside were pulled back 88 % of the time, below the going-around release
+BIAS_TIME = 30.0  # s
+PASS_MAX = 0.2  # m
+PASS_AY = (0.4, 0.8)
 X_IDXS = np.array(ModelConstants.X_IDXS)
 
 
@@ -28,6 +35,8 @@ class Blendful:
     self.line_probs_slow = FirstOrderFilter(np.zeros(2), 3.0, DT_MDL)
     self.line_probs = FirstOrderFilter(np.zeros(2), 0.5, DT_MDL)
     self.usual_offset = FirstOrderFilter(0.0, 10.0, DT_MDL, initialized=False)
+    self.bias = FirstOrderFilter(0.0, BIAS_TIME, DT_MDL, initialized=False)
+    self.passed = 0.0  # m of the model's offset left to it
     self.going_around = False
     self.since_turning = 0.0
     self.trust = 0.0
@@ -50,6 +59,7 @@ class Blendful:
     if fading:
       self.trust = self.line_trust = 0.0
       self.usual_offset.initialized = False
+      self.bias.initialized = False
       self.lane_width.initialized = False
       self.going_around = False
     target = 0.0 if fading else self._target(model_output, v_ego, model_curvature)
@@ -105,12 +115,6 @@ class Blendful:
     center = (r_var * (lines[1, win] + half_width) + l_var * (lines[2, win] - half_width)) / (l_var + r_var)
     weight = 1.0 / (l_var * r_var / (l_var + r_var) + POINT_STD ** 2)
 
-    # Fit curvature to place the plant in center: e ~ dk x^2 / 2
-    plan_x = np.interp(x, model_output['plan'][0, :, 0], model_output['plan'][0, :, 1])
-    plan_share = np.interp(abs(model_curvature) * lookahead ** 2 / 2, [0.5, 2.0], [0.3, 0.5]) # up to 50% plan y vs curvature parabola in sharp curves
-    error = np.clip(center - ((1 - plan_share) * model_curvature * x ** 2 / 2 + plan_share * plan_x), -1.0, 1.0)
-    dk = 2.0 * np.sum(weight * error * x ** 2) / np.sum(weight * x ** 4)
-
     # A model planning to end up further from its usual spot in the lane than the plant is now is likely going around something
     hw_now = np.clip(lines[2, 0] - lines[1, 0], *LANE_WIDTH_CLIP) / 2 if l_prob * r_prob > 0.5 else self.lane_width.x / 2
     center_now = (l_prob * (lines[1, 0] + hw_now) + r_prob * (lines[2, 0] - hw_now)) / (l_prob + r_prob)
@@ -118,10 +122,23 @@ class Blendful:
     offset = plan_y - np.interp(lookahead, x, center)
     if min(gone) > 0.5:  # both lines gone: turns, intersections, relearn ideal model position
       self.usual_offset.initialized = False
+      self.bias.initialized = False
     usual = self.usual_offset.x if self.usual_offset.initialized else offset
     swerve = abs(offset - usual) - 0.25 * abs(model_curvature) * lookahead ** 2 / 2
     away = swerve - abs(-center_now - usual)
     lane_curvature = 2.0 * np.polyfit(x, center, 2)[0]
+
+    # Fit curvature to place the plant in center, but for what is left to the model on straights: e ~ dk x^2 / 2
+    straight = float(np.interp(max(abs(model_curvature), abs(lane_curvature)) * v_ego ** 2, PASS_AY, [1.0, 0.0]))
+    if straight > 0.5 or not self.bias.initialized:
+      self.bias.update(offset)
+    self.passed = straight * float(np.clip(offset - self.bias.x, -PASS_MAX, PASS_MAX))
+    plan_x = np.interp(x, model_output['plan'][0, :, 0], model_output['plan'][0, :, 1])
+    plan_share = np.interp(abs(model_curvature) * lookahead ** 2 / 2, [0.5, 2.0], [0.3, 0.5]) # up to 50% plan y vs curvature parabola in sharp curves
+    error = center - ((1 - plan_share) * model_curvature * x ** 2 / 2 + plan_share * plan_x)
+    # what is left to the model at most stops the pull back, never pushes further its way
+    error = np.clip(np.clip(error + self.passed, np.minimum(error, 0.0), np.maximum(error, 0.0)), -1.0, 1.0)
+    dk = 2.0 * np.sum(weight * error * x ** 2) / np.sum(weight * x ** 4)
     inside_curve = abs(lane_curvature) * lookahead ** 2 / 2 > 0.1 and (offset - usual) * lane_curvature > 0
     self.since_turning = 0.0 if abs(model_curvature) * lookahead ** 2 / 2 > 0.5 else self.since_turning + DT_MDL
     if inside_curve:
