@@ -99,8 +99,12 @@ class ModelsLayoutMici(NavScroller):
                                            description=tr("Adds a gentle nudge toward lane center on top of the model's own steering, stronger when " +
                                                           "lane lines are clear. Yields around obstacles. Not available with the Default model."))
 
+    curves_desc = tr("Only in curves: Blendful steps in only when the model cuts a curve by more than 20 cm, fading in from 0.6 m/s² " +
+                     "of lateral accel and out over 1.5 s. On straights the model keeps its own line. Off: Blendful centers everywhere.")
+    self.blendful_curves_toggle = BigParamControl(tr("blendful only in curves"), "BlendfulCurvesOnly", description=curves_desc)
+
     self.main_items = [self.current_model_info, self.select_model_btn, self.cancel_download_btn, self.refresh_btn, self.clear_cache_btn,
-                       self.blendful_toggle]
+                       self.blendful_toggle, self.blendful_curves_toggle]
     self._scroller.add_widgets(self.main_items)
 
   @property
@@ -213,6 +217,7 @@ class ModelsLayoutMici(NavScroller):
   def show_event(self):
     super().show_event()
     self.blendful_toggle.refresh()
+    self.blendful_curves_toggle.refresh()
 
   def _update_state(self):
     super()._update_state()
@@ -229,6 +234,7 @@ class ModelsLayoutMici(NavScroller):
     else:
       self.blendful_toggle.set_checked(False)
       self.blendful_toggle.set_enabled(False)
+    self.blendful_curves_toggle.set_visible(blendful_allowed and ui_state.params.get_bool("Blendful"))
     blendful_value = "" if blendful_allowed else tr("custom model only")
     if self.blendful_toggle.value != blendful_value:
       self.blendful_toggle.set_value(blendful_value)

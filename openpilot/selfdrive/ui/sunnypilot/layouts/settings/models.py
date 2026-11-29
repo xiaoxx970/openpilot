@@ -105,6 +105,9 @@ class ModelsLayout(Widget):
     self._blendful_desc = tr("Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear." +
                              " Yields around obstacles. Not available with the Default model.")
     self.blendful_toggle = toggle_item_sp(tr("Blendful (Alpha)"), self._blendful_desc, param="Blendful")
+    blendful_curves_desc = tr("Only in curves: Blendful steps in only when the model cuts a curve by more than 20 cm, fading in from 0.6 m/s² " +
+                              "of lateral accel and out over 1.5 s. On straights the model keeps its own line. Off: Blendful centers everywhere.")
+    self.blendful_curves_toggle = toggle_item_sp(tr("Blendful: Only in Curves"), blendful_curves_desc, param="BlendfulCurvesOnly")
 
     self.camera_offset = option_item_sp(tr("Adjust Camera Offset"), "CameraOffset", -35, 35,
                                         tr("Virtually shift camera's perspective to move model's center to Left(+ values) or Right (- values)"),
@@ -112,8 +115,8 @@ class ModelsLayout(Widget):
                                         lambda v: f"{v / 100:.2f} m")
 
     self.items = [self.small_model_item, self.big_model_item, self.cancel_download_item, self.download_item, self.refresh_item, self.clear_cache_item,
-                  self.blendful_toggle, self.lane_turn_desire_toggle, self.lane_turn_value_control, self.lagd_toggle, self.delay_control,
-                  self.camera_offset]
+                  self.blendful_toggle, self.blendful_curves_toggle, self.lane_turn_desire_toggle, self.lane_turn_value_control, self.lagd_toggle,
+                  self.delay_control, self.camera_offset]
 
   def _update_lagd_description(self, lagd_toggle: bool):
     desc = tr("Enable this for the car to learn and adapt its steering response time. Disable to use a fixed steering response time. " +
@@ -339,6 +342,8 @@ class ModelsLayout(Widget):
     else:
       self.blendful_toggle.action_item.set_state(False)
       self.blendful_toggle.action_item.set_enabled(False)
+    self.blendful_curves_toggle.action_item.set_state(ui_state.params.get_bool("BlendfulCurvesOnly"))
+    self.blendful_curves_toggle.set_visible(blendful_allowed and ui_state.params.get_bool("Blendful"))
 
     blendful_desc = self._blendful_desc if blendful_allowed else \
       f"<b>{tr('Select a non-Default model to use Blendful.')}</b><br><br>{self._blendful_desc}"

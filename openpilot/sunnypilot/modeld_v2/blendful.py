@@ -19,6 +19,11 @@ LINE_STD = (0.2, 0.6)
 POINT_STD = 0.1
 YIELD = (0.2, 0.45)
 X_IDXS = np.array(ModelConstants.X_IDXS)
+# curves only: corrects a plan cutting a curve beyond CUT_ALLOWED, fading in with lateral accel (model's or the lane's ahead) and out slowly
+CURVE_AY = (0.6, 1.0)  # m/s^2
+CURVE_SPEED = (25 / 3.6, 30 / 3.6)  # m/s
+CURVE_RELEASE_TIME = 1.5  # s
+CUT_ALLOWED = 0.2  # m toward the inside left alone
 
 
 class Blendful:
@@ -38,14 +43,19 @@ class Blendful:
     self.model_curvature = 0.0
     self.smooth = 0.0 # smooths the correction target below .53 lat accel
     self.curvature = 0.0
+    self.curves_only = False
+    self.lane_curvature = 0.0
+    self.curve_weight = 0.0
 
-  def update(self, model_output: dict[str, np.ndarray], v_ego: float, active: bool, model_curvature: float, enabled: bool = True) -> float:
+  def update(self, model_output: dict[str, np.ndarray], v_ego: float, active: bool, model_curvature: float, enabled: bool = True,
+             curves_only: bool = False) -> float:
     self.l_prob = self.r_prob = 0.0
     self.model_curvature = model_curvature
     if not enabled:
       if self.curvature or self.trust:
         self.__init__()
       return 0.0
+    self.curves_only = curves_only
     fading = not active or v_ego < MIN_SPEED
     if fading:
       self.trust = self.line_trust = 0.0
@@ -53,6 +63,12 @@ class Blendful:
       self.lane_width.initialized = False
       self.going_around = False
     target = 0.0 if fading else self._target(model_output, v_ego, model_curvature)
+    if curves_only:
+      ay = max(abs(model_curvature), 0.0 if fading else abs(self.lane_curvature)) * v_ego ** 2
+      weight = 0.0 if fading else float(np.interp(ay, CURVE_AY, [0.0, 1.0]) * np.interp(v_ego, CURVE_SPEED, [0.0, 1.0]))
+      w = self.curve_weight
+      self.curve_weight = weight if weight > w else w + (weight - w) * DT_MDL / (CURVE_RELEASE_TIME + DT_MDL)
+      target *= self.curve_weight
     target = self.smooth = self.smooth + (target - self.smooth) * DT_MDL / (DT_MDL + np.interp(abs(model_curvature) * v_ego ** 2, [0.18, 0.53], [0.5, 0.0]))
     build = 0.5 / max(v_ego, 1.0) ** 2 * DT_MDL  # jerk over 1 second
     release = (0.5 if fading else 2.0) / max(v_ego, 1.0) ** 2 * DT_MDL  # lets go fast, but past zero it builds like any other pull
@@ -109,6 +125,12 @@ class Blendful:
     plan_x = np.interp(x, model_output['plan'][0, :, 0], model_output['plan'][0, :, 1])
     plan_share = np.interp(abs(model_curvature) * lookahead ** 2 / 2, [0.5, 2.0], [0.3, 0.5]) # up to 50% plan y vs curvature parabola in sharp curves
     error = np.clip(center - ((1 - plan_share) * model_curvature * x ** 2 / 2 + plan_share * plan_x), -1.0, 1.0)
+    self.lane_curvature = lane_curvature = 2.0 * np.polyfit(x, center, 2)[0]
+    if self.curves_only:
+      # only the part of a cut past CUT_ALLOWED (the plan's own spot vs lane center), pushed outward; within it or outside, left alone
+      side = np.sign(lane_curvature if abs(lane_curvature) > abs(model_curvature) else model_curvature)
+      cut = side * (plan_x - center)
+      error = np.where(side * error < 0, error * np.clip((cut - CUT_ALLOWED) / np.maximum(cut, 1e-3), 0.0, 1.0), 0.0)
     dk = 2.0 * np.sum(weight * error * x ** 2) / np.sum(weight * x ** 4)
 
     # A model planning to end up further from its usual spot in the lane than the plant is now is likely going around something
@@ -121,7 +143,6 @@ class Blendful:
     usual = self.usual_offset.x if self.usual_offset.initialized else offset
     swerve = abs(offset - usual) - 0.25 * abs(model_curvature) * lookahead ** 2 / 2
     away = swerve - abs(-center_now - usual)
-    lane_curvature = 2.0 * np.polyfit(x, center, 2)[0]
     inside_curve = abs(lane_curvature) * lookahead ** 2 / 2 > 0.1 and (offset - usual) * lane_curvature > 0
     self.since_turning = 0.0 if abs(model_curvature) * lookahead ** 2 / 2 > 0.5 else self.since_turning + DT_MDL
     if inside_curve:

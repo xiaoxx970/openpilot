@@ -17,6 +17,13 @@ sections:
     description: Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. Not available with the Default model.
     enablement:
       - $ref: '#/macros/custom_model'
+  - key: BlendfulCurvesOnly
+    widget: toggle
+    title: 'Blendful: Only in Curves'
+    description: 'Only in curves: Blendful steps in only when the model cuts a curve by more than 20 cm, fading in from 0.6
+      m/s² of lateral accel and out over 1.5 s. On straights the model keeps its own line. Off: Blendful centers everywhere.'
+    enablement:
+      - $ref: '#/macros/custom_model'
   - key: LaneTurnDesire
     widget: toggle
     title: Use Lane Turn Desires

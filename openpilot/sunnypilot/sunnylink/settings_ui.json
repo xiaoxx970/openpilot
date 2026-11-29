@@ -2060,6 +2060,19 @@
               ]
             },
             {
+              "key": "BlendfulCurvesOnly",
+              "widget": "toggle",
+              "title": "Blendful: Only in Curves",
+              "description": "Only in curves: Blendful steps in only when the model cuts a curve by more than 20 cm, fading in from 0.6 m/s\u00b2 of lateral accel and out over 1.5 s. On straights the model keeps its own line. Off: Blendful centers everywhere.",
+              "enablement": [
+                {
+                  "type": "capability",
+                  "field": "custom_model_active",
+                  "equals": true
+                }
+              ]
+            },
+            {
               "key": "LaneTurnDesire",
               "widget": "toggle",
               "title": "Use Lane Turn Desires",
