@@ -39,9 +39,9 @@ DESCRIPTIONS = {
     "(1.75 s, more above 80 km/h) and back when it stops. The distance button also reaches it while it rains."
   ),
   "AggressiveTrafficFollow": tr_noop(
-    "In slow traffic the aggressive distance follows closer to leave less room to cut in: 1.0 s below 30 km/h " +
-    "(1.25 s in rain), back to aggressive's 1.25 s by 60 km/h. It also closes a gap that opens sooner, " +
-    "from a stop too. The stop distance and the other distances are unchanged."
+    "In slow traffic the aggressive distance follows closer to leave less room to cut in: 0.8 s and 2 m nearer " +
+    "below 15 km/h (1.25 s in rain), back to aggressive's by 40 km/h, and stops about 2 m behind instead of 4. " +
+    "It also closes a gap that opens sooner, from a stop too. The other distances are unchanged."
   ),
   "CurveSpeedDriverProfile": tr_noop(
     "Curve speed from your own driving instead of Smart Cruise Control (Vision)'s fixed limit: lateral accel by speed, " +
