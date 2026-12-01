@@ -166,3 +166,12 @@ class TestBlendfulCurvesOnly(OpenpilotTestCase):
     v = 6.0
     push = drive_curves(self.bf, 6.0, v=v, k=1.2 / v ** 2, plan=0.6)
     assert np.abs(push).max() < 1e-6
+
+  def test_center_line_only_in_curves(self):
+    drive_curves(self.bf, 6.0)
+    assert self.bf.trust > 0.9 and self.bf.display_trust < 1e-6
+    drive_curves(self.bf, 6.0, k=self.K)
+    assert self.bf.display_trust > 0.9
+    full = Blendful()
+    drive(full, 6.0)
+    assert full.display_trust == full.trust
