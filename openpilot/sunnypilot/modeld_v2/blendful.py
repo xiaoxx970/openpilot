@@ -47,6 +47,11 @@ class Blendful:
     self.lane_curvature = 0.0
     self.curve_weight = 0.0
 
+  @property
+  def display_trust(self) -> float:
+    # what the UI's center line shows: in curves only mode it fades with the curve weight, so it is gone on straights
+    return self.trust * self.curve_weight if self.curves_only else self.trust
+
   def update(self, model_output: dict[str, np.ndarray], v_ego: float, active: bool, model_curvature: float, enabled: bool = True,
              curves_only: bool = False) -> float:
     self.l_prob = self.r_prob = 0.0
