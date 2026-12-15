@@ -146,6 +146,11 @@ class HudRenderer(Widget):
     """Update HUD state based on car state and controls state."""
     sm = ui_state.sm
     personality = str(sm['selfdriveState'].personality) if ui_state.received_since_started("selfdriveState") else ''
+    # golf8 fork: rain's following distance and a traffic jam ahead's are shown like a personality change. mici has no
+    # personalityChanged alert, which said "Following Distance: Rain"; a jam ahead under rain stays rain, as in selfdrived
+    if personality and sm.alive['selfdriveStateIC']:
+      ss_ic = sm['selfdriveStateIC']
+      personality = 'rain' if ss_ic.rainMode else 'jam ahead' if ss_ic.jamAheadMode else personality
     if self._personality and personality != self._personality:
       self._set_speed_changed_time = rl.get_time()
       self._show_personality = True
@@ -252,7 +257,8 @@ class HudRenderer(Widget):
 
     if personality_alpha > 1e-2:
       _draw_text(self._font_bold, tr(self._personality), rl.Vector2(rect.x + 17, rect.y + 6), FONT_SIZES.personality, personality_alpha, rect)
-      _draw_text(self._font_semi_bold, tr("driving personality"), rl.Vector2(rect.x + 17, rect.y + 88), FONT_SIZES.max_speed, personality_alpha, rect)
+      subtitle = tr("following distance") if self._personality in ('rain', 'jam ahead') else tr("driving personality")
+      _draw_text(self._font_semi_bold, subtitle, rl.Vector2(rect.x + 17, rect.y + 88), FONT_SIZES.max_speed, personality_alpha, rect)
     if alpha < 1e-2:
       return
 
