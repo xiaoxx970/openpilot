@@ -12,8 +12,8 @@ class ButtonStateTracker:
     self.pressed: int = 0
     self.release_toggle: int = 0
 
-  def update(self, CS: structs.CarState) -> None:
-    for b in CS.buttonEvents:
+  def update(self, CS: structs.CarState, button_events=None) -> None:
+    for b in (CS.buttonEvents if button_events is None else button_events):
       bit = 1 << b.type.raw
       if b.pressed:
         self.pressed |= bit

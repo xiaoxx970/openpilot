@@ -170,6 +170,11 @@ class HudRenderer(Widget):
       self._show_personality = False
     if self._engaged and not engaged:
       self._set_speed_changed_time = 0
+    # golf8 fork: mici's popup only follows personality changes, the first distance press (which only shows the
+    # distance, like the cluster) needs it too. Keep it up while the distance display is open, +/- step it then
+    if sm.alive['selfdriveStateIC'] and sm['selfdriveStateIC'].distanceShown:
+      self._set_speed_changed_time = rl.get_time()
+      self._show_personality = True
     if engaged != self._engaged:
       self._chestnut_fade_time = rl.get_time() if engaged else 0
     self._engaged = engaged
