@@ -585,6 +585,7 @@ struct SelfdriveStateIC @0xc6d78ebfcfca1920 {
   rainLevel @0 :UInt8;   # 0 dry, 1 rain, 2 heavy rain, held a while after it stops
   rainMode @1 :Bool;     # the rain following distance is selected
   jamAheadMode @2 :Bool; # the relaxed following distance is selected for a traffic jam ahead (selfdriveState.personality)
+  distanceShown @3 :Bool; # the distance button's display is open, like the cluster's: +/- step the distance, not the set speed
 }
 
 struct ControlsStateIC @0xb057204d7deadf3f {

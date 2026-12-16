@@ -172,6 +172,8 @@ class SelfdriveD:
     self.distance_button_pressed_frame: int | None = None
     self.distance_button_long_press = False
     self.distance_display = DistanceDisplay()
+    # carState button events minus the +/- presses taken by the distance display, for Speed Limit Assist's confirmation
+    self.non_distance_button_events: list = []
     self.rain_follow_enabled = self.params.get_bool("RainFollowDistance")
     self.rain_detector = RainDetector()
     self.radar_acc_fault_prev = False
@@ -696,6 +698,7 @@ class SelfdriveD:
     ss_ic.rainLevel = self.rain_detector.level
     ss_ic.rainMode = self.follow.rain.active
     ss_ic.jamAheadMode = self.follow.mode(self.personality) == FollowDistance.JAM_AHEAD
+    ss_ic.distanceShown = self.CP.openpilotLongitudinalControl and self.distance_display.is_open
     self.pm.send('selfdriveStateIC', ss_ic_msg)
 
     # onroadEventsSP - logged every second or on change
@@ -716,6 +719,7 @@ class SelfdriveD:
 
   def step(self):
     CS = self.data_sample()
+    self.non_distance_button_events = list(CS.buttonEvents)
     self.update_events(CS)
     if not self.CP.passive and self.initialized:
       self.enabled, self.active = self.state_machine.update(self.events)
@@ -723,7 +727,7 @@ class SelfdriveD:
       self.mads.update(CS)
     self.update_alerts(CS)
 
-    self.button_state_tracker.update(CS)
+    self.button_state_tracker.update(CS, self.non_distance_button_events)
     self.publish_selfdriveState(CS)
 
     self.CS_prev = CS
@@ -744,7 +748,7 @@ class SelfdriveD:
       if personality != self.personality:
         self._set_personality(personality)
 
-      self.distance_display.update(CS.buttonEvents, CS.cruiseState.available)
+      self.non_distance_button_events = self.distance_display.update(CS.buttonEvents, CS.cruiseState.available)
       top = self.follow.top(self.rain_follow_enabled)
       position = new_position = self.follow.position(self.personality)
       show_personality = show_personality or self.distance_display.step != 0

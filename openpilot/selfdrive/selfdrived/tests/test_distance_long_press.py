@@ -11,6 +11,7 @@ from openpilot.selfdrive.selfdrived.events import EventName
 from openpilot.selfdrive.selfdrived.follow_distance import FollowDistance
 from openpilot.selfdrive.selfdrived.rain_follow import RainDetector
 from openpilot.selfdrive.selfdrived.selfdrived import SelfdriveD
+from openpilot.sunnypilot.selfdrive.selfdrived.button_state_tracker import ButtonStateTracker
 
 ButtonEvent = car.CarState.ButtonEvent
 ButtonType = car.CarState.ButtonEvent.Type
@@ -93,6 +94,37 @@ class TestDistanceLongPress(unittest.TestCase):
     self.assertNotIn(EventName.personalityChanged, self.events)
     self.short_press()  # a short press after it steps as before
     self.assertEqual(self.sd.personality, Personality.relaxed)
+
+  def cruise_button(self, btn, pressed, tracker):
+    CS = SimpleNamespace(buttonEvents=[ButtonEvent(type=btn, pressed=pressed)], canValid=True,
+                         cruiseState=SimpleNamespace(available=True))
+    self.sd.non_distance_button_events = list(CS.buttonEvents)
+    self.sd._update_distance(CS)
+    tracker.update(CS, self.sd.non_distance_button_events)
+    self.sd.sm.frame += 1
+
+  def test_plus_minus_while_shown_do_not_reach_speed_limit_assist(self):
+    # Speed Limit Assist confirms a suggested limit on a +/- release (buttonsReleaseToggle): the presses that step
+    # the shown distance must not confirm it too
+    tracker = ButtonStateTracker()
+    self.short_press()  # distance shown
+    self.cruise_button(ButtonType.accelCruise, True, tracker)
+    self.cruise_button(ButtonType.accelCruise, False, tracker)
+    self.assertEqual(self.sd.personality, Personality.relaxed)
+    self.cruise_button(ButtonType.decelCruise, True, tracker)
+    self.cruise_button(ButtonType.decelCruise, False, tracker)
+    self.assertEqual(self.sd.personality, Personality.standard)
+    self.assertEqual(tracker.release_toggle, 0)
+    self.assertEqual(tracker.pressed, 0)
+    self.assertTrue(self.sd.distance_display.is_open)
+
+    # once the display has closed they are set speed presses again
+    self.tick(frames=250)
+    self.assertFalse(self.sd.distance_display.is_open)
+    self.cruise_button(ButtonType.accelCruise, True, tracker)
+    self.cruise_button(ButtonType.accelCruise, False, tracker)
+    self.assertEqual(self.sd.personality, Personality.standard)
+    self.assertEqual(tracker.release_toggle, 1 << ButtonType.accelCruise)
 
   def test_can_invalid_resets_the_hold(self):
     self.tick(True)
