@@ -59,4 +59,13 @@ EVENTS_IC: dict[int, dict[str, Alert | AlertCallbackType]] = {
       AlertStatus.userPrompt, AlertSize.mid,
       Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 6.),
   },
+  # The car switched its cruise main switch off with no button press. MADS drops with it and stays off until the
+  # driver presses the main switch again.
+  EventNameIC.carMainCruiseOff: {
+    ET.PERMANENT: Alert(
+      "Car Turned Cruise Off",
+      "Press the main switch to turn it back on",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.MID, VisualAlert.none, AudibleAlert.prompt, 6.),
+  },
 }
