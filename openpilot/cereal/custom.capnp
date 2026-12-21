@@ -577,6 +577,7 @@ struct OnroadEventIC @0xcd96dafb67a082d0 {
     dashcamModeRadDisEngOn @1;
     radarDisableFailed @2;
     radarAccFault @3;  # golf8 fork
+    carMainCruiseOff @4;  # golf8 fork
   }
 }
 

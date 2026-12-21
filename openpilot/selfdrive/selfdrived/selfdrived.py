@@ -21,6 +21,7 @@ from openpilot.selfdrive.car.distance_display import DistanceDisplay
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.events_ic import EventNameIC, EventsIC
+from openpilot.selfdrive.selfdrived.main_cruise_watch import MainCruiseWatch
 from openpilot.selfdrive.selfdrived.follow_distance import FollowDistance
 from openpilot.selfdrive.selfdrived.rain_follow import RainDetector
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
@@ -177,6 +178,7 @@ class SelfdriveD:
     self.rain_follow_enabled = self.params.get_bool("RainFollowDistance")
     self.rain_detector = RainDetector()
     self.radar_acc_fault_prev = False
+    self.main_cruise_watch = MainCruiseWatch()
     self.follow = FollowDistance()
     self.recalibrating_seen = False
     self.startup_cruise_checked = False
@@ -347,11 +349,20 @@ class SelfdriveD:
         self.events_ic.add(EventNameIC.radarAccFault)
       self.radar_acc_fault_prev = cs_ic.radarAccFault
 
+      main_cruise_drop = self.main_cruise_watch.update(CS, self.enabled, self.mads.enabled)
+      if main_cruise_drop is not None:
+        cloudlog.event("car switched main cruise off", error=True, **main_cruise_drop)
+        if not main_cruise_drop["hardBrake"]:
+          self.events_ic.add(EventNameIC.carMainCruiseOff)
+
       # Audible alert when stock cruise was already on at startup, since openpilot will cancel it
       if not self.startup_cruise_checked:
         self.startup_cruise_checked = True
         if CS.cruiseState.enabled and not self.events.contains(ET.ENABLE) and not REPLAY:
           self.events.add(EventName.startupCruiseCanceled)
+    else:
+      # a press or drop may have been missed
+      self.main_cruise_watch.reset()
 
     # Create events for temperature, disk space, and memory
     if self.sm['deviceState'].thermalStatus >= ThermalStatus.overheated:
