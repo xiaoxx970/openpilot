@@ -11,7 +11,8 @@ def get_accel_boost(personality=log.LongitudinalPersonality.standard):
   if personality==log.LongitudinalPersonality.relaxed:
     return 0.0, 0.0
   elif personality==log.LongitudinalPersonality.standard:
-    return 0.15, 0.1
+    # golf8 fork: none (upstream 0.15, 0.1). On top of the e2e dead-band it made standard launch almost like aggressive
+    return 0.0, 0.0
   elif personality==log.LongitudinalPersonality.aggressive:
     return 0.3, 0.2
   else:
